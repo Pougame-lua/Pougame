@@ -1,55 +1,111 @@
-<!-- hello? -->
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PouGame</title>
 <style>
-html, body {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; background: #171a24; color: #cbd7f0; font-family: system-ui, sans-serif; }
+.barra { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+iframe { flex: 1; width: 100%; border: none; }
+.boton {
+  background: #292e3d; color: #cbd7f0; border: 1px solid #42495c;
+  padding: 9px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: .2s;
 }
-iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  display: block;
-}
-  .back-button {
-  background: #292e3d;
-  color: #cbd7f0;
-  border: 1px solid #42495c;
-  padding: 9px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: .2s;
-}
-
-.back-button:hover {
-  background: #35415a;
-  border-color: #729cff;
-  transform: translateY(-1px);
-}
+.boton:hover, .boton.activo { background: #35415a; border-color: #729cff; }
 </style>
 </head>
 <body>
-  <button class="back-button" onclick="location.href='https://pougame-oficial.netlify.app/'">
-  ← Volver
-</button>
+<div class="barra">
+  <button class="boton" onclick="location.href='https://pougame-oficial.netlify.app/'">← Volver</button>
+  <button class="boton" id="ver" disabled>Ver por dentro</button>
+</div>
 <iframe id="game"></iframe>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const params = new URLSearchParams(location.search);
-const id = params.get("id");
+const $ = (s) => document.getElementById(s);
+const id = new URLSearchParams(location.search).get("id");
+let url = null;
 
 if (id && /^[A-Za-z0-9_-]{8,20}$/.test(id)) {
-  document.getElementById("game").src =
-    "/.netlify/functions/games?id=" + encodeURIComponent(id);
+  url = "/.netlify/functions/games?id=" + encodeURIComponent(id);
+  $("game").src = url;
+  $("ver").disabled = false;
 }
+
+// Reúne scripts, assets y project.json del juego exportado
+function recoger(valor, archivos, nombre = "") {
+  if (typeof valor === "string") {
+    if (/\.(lua|txt|json|md|csv)$/i.test(nombre) || /^data:image\//.test(valor)) {
+      if (/\.\w+$/.test(nombre)) archivos[nombre] = valor;
+    }
+    return;
+  }
+  if (!valor || typeof valor !== "object") return;
+  const propio = valor.name || valor.path;
+  const contenido = valor.content ?? valor.code ?? valor.data ?? valor.dataUrl;
+  if (typeof propio === "string" && typeof contenido === "string") recoger(contenido, archivos, propio);
+  for (const [clave, v] of Object.entries(valor)) recoger(v, archivos, clave);
+}
+
+function proyecto(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const archivos = {};
+  let suelto = null;
+  doc.querySelectorAll("script:not([src])").forEach((s) => {
+    const texto = s.textContent.trim();
+    if (/lua/i.test(s.type)) { archivos[s.id || "main.lua"] = texto; return; }
+    const candidatos = [texto];
+    for (const m of texto.matchAll(/=\s*([\[{"].*[\]}"])\s*;?\s*$/gm)) candidatos.push(m[1]);
+    for (const c of candidatos) {
+      try {
+        const v = JSON.parse(c);
+        if (typeof v === "string" && /function\s+on(Load|Update|Draw)/.test(v)) suelto = v;
+        else recoger(v, archivos);
+      } catch {}
+    }
+  });
+  if (!archivos["main.lua"] && suelto) archivos["main.lua"] = suelto;
+  return archivos;
+}
+
+$("ver").onclick = async () => {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const archivos = proyecto(await r.text());
+    if (!archivos["main.lua"]) throw new Error("no encontré main.lua dentro del juego");
+
+    const zip = new JSZip();
+    const assets = [];
+    for (let [nombre, texto] of Object.entries(archivos)) {
+      const binario = /^data:[^,]*;base64,/.test(texto);
+      if (binario && !nombre.startsWith("assets/")) nombre = "assets/" + nombre;
+      if (binario) assets.push(nombre);
+      zip.file(nombre, binario ? texto.split(",")[1] : texto, { base64: binario });
+    }
+    if (!archivos["project.json"]) {
+      const nombres = Object.keys(archivos);
+      zip.file("project.json", JSON.stringify({
+        name: id, version: "1.0", entry: "main.lua",
+        scripts: nombres.filter((n) => n.endsWith(".lua")),
+        files: nombres.filter((n) => !n.startsWith("assets/") && !/^data:/.test(archivos[n])),
+        assets
+      }, null, 2));
+    }
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(await zip.generateAsync({ type: "blob" }));
+    enlace.download = id + ".pou";
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+  } catch (e) {
+    alert("No se pudo crear el .pou: " + e.message);
+  }
+};
+
 </script>
 </body>
 </html>
