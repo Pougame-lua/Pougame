@@ -97,7 +97,7 @@ $("ver").onclick = async () => {
       }, null, 2));
     }
     const enlace = document.createElement("a");
-    enlace.href = URL.createObjectURL(await zip.generateAsync({ type: "blob" }));
+    enlace.href = URL.createObjectURL(await zip.generateAsync({ type: "blob", mimeType: "application/octet-stream" }));
     enlace.download = id + ".pou";
     enlace.click();
     setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
