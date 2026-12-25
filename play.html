@@ -26,6 +26,7 @@ iframe { flex: 1; width: 100%; border: none; }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
+const EDITOR = "/editor.html"; // cambia la ruta si tu editor es otra página
 const $ = (s) => document.getElementById(s);
 const id = new URLSearchParams(location.search).get("id");
 let url = null;
@@ -96,11 +97,15 @@ $("ver").onclick = async () => {
         assets
       }, null, 2));
     }
+    const blob = await zip.generateAsync({ type: "blob", mimeType: "application/octet-stream" });
     const enlace = document.createElement("a");
-    enlace.href = URL.createObjectURL(await zip.generateAsync({ type: "blob", mimeType: "application/octet-stream" }));
+    enlace.href = URL.createObjectURL(blob);
     enlace.download = id + ".pou";
     enlace.click();
-    setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+    // Deja el .pou guardado para que el editor lo recoja
+    const cache = await caches.open("pou");
+    await cache.put("/pou-pendiente", new Response(blob, { headers: { "X-Nombre": id + ".pou" } }));
+    setTimeout(() => (location.href = EDITOR + "?abrir=1"), 1500);
   } catch (e) {
     alert("No se pudo crear el .pou: " + e.message);
   }
