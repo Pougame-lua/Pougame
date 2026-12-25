@@ -9,6 +9,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 body { display: flex; flex-direction: column; background: #171a24; color: #cbd7f0; font-family: system-ui, sans-serif; }
 .barra { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
 iframe { flex: 1; width: 100%; border: none; }
+a.boton { text-decoration: none; }
+[hidden] { display: none; }
 .boton {
   background: #292e3d; color: #cbd7f0; border: 1px solid #42495c;
   padding: 9px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;
@@ -21,6 +23,7 @@ iframe { flex: 1; width: 100%; border: none; }
 <div class="barra">
   <button class="boton" onclick="location.href='https://pougame-oficial.netlify.app/'">← Volver</button>
   <button class="boton" id="ver" disabled>Ver por dentro</button>
+  <a class="boton" id="credito" hidden>Remix del juego original →</a>
 </div>
 <iframe id="game"></iframe>
 
@@ -35,6 +38,18 @@ if (id && /^[A-Za-z0-9_-]{8,20}$/.test(id)) {
   url = "/.netlify/functions/games?id=" + encodeURIComponent(id);
   $("game").src = url;
   $("ver").disabled = false;
+  mostrarCredito();
+}
+
+// Si el juego es un remix, enlaza al original
+async function mostrarCredito() {
+  try {
+    const html = await (await fetch(url)).text();
+    const m = html.match(/pougame-remix: ([A-Za-z0-9_-]{8,20})/);
+    if (!m || m[1] === id) return;
+    $("credito").href = location.pathname + "?id=" + m[1];
+    $("credito").hidden = false;
+  } catch {}
 }
 
 // Reúne scripts, assets y project.json del juego exportado
@@ -79,6 +94,11 @@ $("ver").onclick = async () => {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const archivos = proyecto(await r.text());
     if (!archivos["main.lua"]) throw new Error("no encontré main.lua dentro del juego");
+
+    // Marca de remix: se conserva la del primer creador
+    if (!archivos["main.lua"].includes("pougame-remix:")) {
+      archivos["main.lua"] = "-- pougame-remix: " + id + "\n" + archivos["main.lua"];
+    }
 
     const zip = new JSZip();
     const assets = [];
