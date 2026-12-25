@@ -4,6 +4,29 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PouGame Studio 1.0</title>
+<!-- Pega esto en tu editor.html, justo antes de </body> -->
+<script>
+window.addEventListener("load", async () => {
+  if (!new URLSearchParams(location.search).has("abrir")) return;
+  try {
+    const cache = await caches.open("pou");
+    const r = await cache.match("/pou-pendiente");
+    if (!r) return;
+    const input = [...document.querySelectorAll('input[type="file"]')]
+      .find((i) => i.accept.includes(".pou"));
+    if (!input) throw new Error("no encontré el selector de Abrir .pou");
+    const datos = new DataTransfer();
+    datos.items.add(new File([await r.blob()], r.headers.get("X-Nombre")));
+    input.files = datos.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await cache.delete("/pou-pendiente");
+    history.replaceState(null, "", location.pathname);
+  } catch (e) {
+    alert("No se pudo abrir el proyecto: " + e.message);
+  }
+});
+</script>
+
 <script src="https://unpkg.com/fengari-web@0.1.4/dist/fengari-web.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
