@@ -9,6 +9,15 @@ function PougameExtra(){
  const joy={x:0,y:0};
  const pressed=new Set();
  let showStick=true,showButtons=true;
+ let keys=[],lastKey; // teclas presionadas (en orden) y última tecla
+ window.addEventListener("keydown",e=>{
+  const t=e.target;
+  if(t&&(t.tagName==="TEXTAREA"||t.tagName==="INPUT"||t.isContentEditable))return;
+  const k=e.key.toLowerCase();
+  if(!keys.includes(k)){keys.push(k);lastKey=k;}
+ });
+ window.addEventListener("keyup",e=>{const k=e.key.toLowerCase();keys=keys.filter(x=>x!==k);});
+ window.addEventListener("blur",()=>keys=[]);
 
  const hex=c=>{
   const h=String(c??"FFFFFF").replace("#","");
@@ -54,7 +63,9 @@ function PougameExtra(){
  };
 
  window.__pg3={
-  reset(){queue=[];cam={x:0,y:1.7,z:0,yaw:0,pitch:0};showStick=true;showButtons=true;},
+  reset(){queue=[];cam={x:0,y:1.7,z:0,yaw:0,pitch:0};showStick=true;showButtons=true;keys=[];lastKey=undefined;},
+  currentKey(){return keys[keys.length-1];},
+  lastKey(){return lastKey;},
   setStick(v){showStick=!!v;},
   setButtons(v){showButtons=!!v;},
   joystick(){return joy;},
@@ -175,6 +186,10 @@ do
   g.__pg3:setStick(v ~= false)
   g.__pg3:setButtons(v ~= false)
  end
+
+ -- Teclado: tecla presionada ahora y última tecla presionada (o nil)
+ pougame.keyboard.current = function() return g.__pg3:currentKey() end
+ pougame.keyboard.last = function() return g.__pg3:lastKey() end
 
  pougame.input = input
  pougame.sys.setJoystick = function(v) g.__pg3:setStick(v ~= false) end
