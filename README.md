@@ -80,6 +80,22 @@ pougame.keyboard.isDown("arrowup")
 pougame.keyboard.isDown(" ")   -- espacio
 ```
 
+| Función | Devuelve |
+|---|---|
+| `pougame.keyboard.current()` | La tecla presionada ahora, o `nil`. Si hay varias, la más reciente |
+| `pougame.keyboard.last()` | La última tecla presionada aunque ya se haya soltado, o `nil` |
+
+Las teclas van en minúsculas (`"a"`, `"arrowup"`, `" "` para espacio). El joystick y los botones también cuentan.
+
+```lua
+function onDraw()
+  local actual = pougame.keyboard.current() or "ninguna"
+  local ultima = pougame.keyboard.last() or "ninguna"
+  pougame.draw.text("Actual: " .. actual, 0, 0.2, "FFFFFF")
+  pougame.draw.text("Última: " .. ultima, 0, -0.2, "FFFFFF")
+end
+```
+
 ### Ratón o dedo
 
 | Nombre | Devuelve |
@@ -246,7 +262,7 @@ No repitas nombres de archivo en carpetas distintas.
 
 ## Limitaciones
 
-- `pougame.keyboard.isDown()` sin argumentos no devuelve `nil` cuando no hay teclas.
+- `pougame.keyboard.isDown()` sin argumentos no devuelve `nil` cuando no hay teclas; usa `pougame.keyboard.current()`.
 - El 3D ordena las caras por distancia: los objetos que se cruzan pueden verse mal y no tienen colisiones por tag.
 - Los números de línea de los errores no coinciden con tu `main.lua`.
 - Los SVG pueden dejar de verse al reabrir un `.pou` o al exportar.
